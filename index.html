@@ -1,838 +1,606 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KRYP — Эволюция методов шифрования: от Цезаря до AES</title>
-    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
-    <!-- Подключение библиотеки CryptoJS -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
-    
-    <style>
-        :root {
-            --bg-color: #0d0714;
-            --card-bg: rgba(26, 15, 41, 0.88);
-            --card-border: rgba(163, 113, 247, 0.35);
-            --primary: #bc8cff;
-            --accent: #d2a8ff;
-            --neon-purple: #a371f7;
-            --text-main: #e6daf5;
-            --text-heading: #f8f0ff;
-            --code-bg: #160c24;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            line-height: 1.6;
-            overflow-x: hidden;
-            position: relative;
-        }
-
-        /* Canvas Background */
-        #bg-canvas {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            z-index: -10 !important;
-            pointer-events: none !important;
-        }
-
-        /* Header Navigation */
-        header {
-            background: rgba(13, 7, 20, 0.92);
-            backdrop-filter: blur(12px);
-            border-bottom: 1px solid var(--card-border);
-            position: sticky;
-            top: 0;
-            z-index: 1000;
-            padding: 1rem 2rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 1rem;
-        }
-
-        /* Интерактивный логотип KRYP */
-        .logo {
-            font-family: 'Fira Code', monospace;
-            font-weight: 700;
-            font-size: 1.4rem;
-            color: var(--primary);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            cursor: pointer;
-            user-select: none;
-            transition: transform 0.2s ease, filter 0.2s ease;
-        }
-
-        .logo:hover {
-            transform: scale(1.05);
-            filter: drop-shadow(0 0 8px rgba(210, 168, 255, 0.6));
-        }
-
-        .logo:active {
-            transform: scale(0.97);
-        }
-
-        .logo span {
-            color: var(--accent);
-        }
-
-        nav {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        /* Tab Buttons */
-        .tab-btn {
-            background: transparent;
-            border: 1px solid transparent;
-            color: var(--text-main);
-            padding: 0.5rem 1rem;
-            border-radius: 6px;
-            cursor: pointer !important;
-            font-weight: 600;
-            font-size: 0.9rem;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-            position: relative;
-            user-select: none;
-            pointer-events: auto !important;
-            z-index: 1001;
-        }
-
-        .tab-btn:hover {
-            color: var(--accent);
-            border-color: rgba(210, 168, 255, 0.4);
-            background: rgba(163, 113, 247, 0.15);
-        }
-
-        .tab-btn.active {
-            background: rgba(163, 113, 247, 0.25);
-            color: var(--accent);
-            border-color: var(--accent);
-            box-shadow: 0 0 12px rgba(163, 113, 247, 0.35);
-        }
-
-        .tab-btn:active {
-            transform: scale(0.96);
-        }
-
-        /* Action Buttons */
-        .btn-action {
-            background: linear-gradient(135deg, var(--neon-purple), var(--primary));
-            color: #0d0714;
-            border: none;
-            padding: 0.8rem 1.5rem;
-            border-radius: 6px;
-            font-weight: 700;
-            cursor: pointer !important;
-            width: 100%;
-            transition: all 0.2s ease;
-            box-shadow: 0 4px 12px rgba(163, 113, 247, 0.25);
-            pointer-events: auto !important;
-        }
-
-        .btn-action:hover {
-            opacity: 0.95;
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(163, 113, 247, 0.4);
-        }
-
-        .btn-action:active {
-            transform: translateY(1px) scale(0.98);
-        }
-
-        /* Main Container & Tabs */
-        .main-container {
-            max-width: 1200px;
-            margin: 2rem auto;
-            padding: 0 1.5rem;
-            position: relative;
-            z-index: 10;
-        }
-
-        .tab-content {
-            display: none;
-            animation: fadeIn 0.3s ease-in-out forwards;
-        }
-
-        .tab-content.active {
-            display: block !important;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .card {
-            background: var(--card-bg);
-            border: 1px solid var(--card-border);
-            border-radius: 12px;
-            padding: 2rem;
-            margin-bottom: 2rem;
-            backdrop-filter: blur(8px);
-            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
-        }
-
-        h1, h2, h3, h4 {
-            color: var(--text-heading);
-            margin-bottom: 1rem;
-            font-weight: 700;
-        }
-
-        h1 { font-size: 2.2rem; margin-bottom: 0.5rem; color: var(--accent); }
-        h2 { font-size: 1.5rem; border-bottom: 1px solid var(--card-border); padding-bottom: 0.5rem; margin-top: 1.5rem; color: var(--primary); }
-        h3 { font-size: 1.2rem; color: var(--accent); margin-top: 1.2rem; }
-
-        p { margin-bottom: 1rem; }
-
-        .formula-box, pre {
-            background-color: var(--code-bg);
-            border-left: 4px solid var(--accent);
-            padding: 1rem;
-            border-radius: 0 8px 8px 0;
-            font-family: 'Fira Code', monospace;
-            font-size: 0.95rem;
-            color: #d2a8ff;
-            margin: 1rem 0;
-            overflow-x: auto;
-            white-space: pre-wrap;
-        }
-
-        .table-responsive {
-            overflow-x: auto;
-            margin: 1rem 0;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: rgba(22, 12, 36, 0.5);
-            border-radius: 8px;
-            overflow: hidden;
-        }
-
-        th, td {
-            padding: 0.85rem 1rem;
-            text-align: left;
-            border-bottom: 1px solid rgba(163, 113, 247, 0.15);
-        }
-
-        th {
-            background-color: rgba(163, 113, 247, 0.25);
-            color: var(--accent);
-            font-weight: 600;
-        }
-
-        tr:hover {
-            background-color: rgba(163, 113, 247, 0.08);
-        }
-
-        ul, ol {
-            margin-left: 1.5rem;
-            margin-bottom: 1rem;
-        }
-
-        li { margin-bottom: 0.4rem; }
-
-        .lab-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1.5rem;
-        }
-
-        @media (max-width: 768px) {
-            .lab-grid { grid-template-columns: 1fr; }
-        }
-
-        .form-group {
-            margin-bottom: 1.2rem;
-        }
-
-        label {
-            display: block;
-            margin-bottom: 0.5rem;
-            font-weight: 600;
-            color: var(--text-heading);
-        }
-
-        input[type="text"], input[type="number"], select, textarea {
-            width: 100%;
-            padding: 0.75rem;
-            background: var(--code-bg);
-            border: 1px solid var(--card-border);
-            border-radius: 6px;
-            color: #fff;
-            font-family: 'Fira Code', monospace;
-            font-size: 1rem;
-            outline: none;
-            transition: border-color 0.3s;
-        }
-
-        input:focus, textarea:focus, select:focus {
-            border-color: var(--accent);
-            box-shadow: 0 0 8px rgba(163, 113, 247, 0.35);
-        }
-
-        footer {
-            text-align: center;
-            padding: 2rem;
-            color: #bc8cff;
-            font-size: 0.85rem;
-            border-top: 1px solid var(--card-border);
-            margin-top: 3rem;
-            background: rgba(13, 7, 20, 0.95);
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="cryptan — эволюция методов шифрования от шифра Цезаря до AES: теория и интерактивная лаборатория">
+<title>cryptan — Эволюция методов шифрования: от Цезаря до AES</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+<style>
+:root{--bg:#070b1a;--card:rgba(14,22,48,.9);--bd:rgba(100,140,220,.28);--pri:#38bdf8;--acc:#9db2e0;--ok:#67e8f9;--sky:#e8eef4;--pink:#38bdf8;--warn:#fbbf24;--bad:#ff7b8a;--tx:#d6e0f5;--hd:#f4f8ff;--code:#0a1230;--grad:linear-gradient(135deg,#6d8cff,#22d3ee)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(ellipse at 10% -10%,rgba(79,124,255,.24),transparent 55%),radial-gradient(ellipse at 95% 0,rgba(34,211,238,.15),transparent 50%),var(--bg);background-attachment:fixed;color:var(--tx);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#bg{position:fixed;inset:0;z-index:-1;pointer-events:none}
+header{position:sticky;top:0;z-index:10;background:rgba(13,7,20,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:20px;padding:10px 20px}
+.logo{font:700 22px "Fira Code",Consolas,monospace;text-decoration:none;white-space:nowrap;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+.tab-btn{background:none;border:1px solid transparent;color:var(--tx);padding:7px 13px;border-radius:8px;cursor:pointer;font:inherit;font-size:15px;white-space:nowrap}
+.tab-btn:hover{border-color:var(--bd)}
+.tab-btn.active{background:var(--grad);color:#031022;font-weight:600}
+:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+main{max-width:960px;margin:0 auto;padding:28px 16px 60px}
+.q{border-left:3px solid var(--bd);padding:4px 12px;margin:10px 0}.opt{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:15px;color:var(--tx)}.opt input{width:auto}
+.tab{display:none}.tab.active{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:22px 24px;margin-bottom:20px;box-shadow:0 8px 30px rgba(34,211,238,.07)}
+h1{font-size:2rem;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;margin:0 0 8px;line-height:1.2}
+h2{font-size:1.35rem;color:var(--sky);margin:0 0 10px}
+h3{font-size:1.05rem;color:var(--ok);margin:16px 0 6px}
+p,li{max-width:75ch}
+.box{background:var(--code);border-left:3px solid var(--pri);padding:10px 14px;font:15px "Fira Code",Consolas,monospace;color:var(--hd);margin:10px 0;overflow-x:auto;border-radius:0 8px 8px 0}
+.note{border-left:3px solid var(--warn);background:rgba(251,191,36,.08);padding:8px 14px;border-radius:0 8px 8px 0;margin:10px 0}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:8px 0}
+th,td{border:1px solid var(--bd);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:linear-gradient(90deg,rgba(109,140,255,.30),rgba(34,211,238,.18));color:var(--hd)}
+td.m{font-family:"Fira Code",Consolas,monospace;color:var(--ok)}
+.b{display:inline-block;padding:1px 9px;border-radius:99px;font-size:13px;font-weight:600}
+.b.r{background:rgba(255,123,138,.18);color:var(--bad)}.b.y{background:rgba(251,191,36,.18);color:var(--warn)}.b.g{background:rgba(94,234,212,.18);color:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.mini{border:1px solid var(--bd);border-radius:10px;padding:12px 14px;background:var(--code)}
+.mini b{color:var(--pri);font-family:"Fira Code",Consolas,monospace}
+label{display:block;margin:10px 0 4px;font-size:14px;color:var(--acc)}
+input,select,textarea{width:100%;background:var(--code);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:9px 11px;font:inherit}
+textarea{min-height:90px;resize:vertical;font-family:"Fira Code",Consolas,monospace}
+.btn{background:var(--grad);color:#031022;border:0;border-radius:8px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer;margin:10px 8px 0 0}
+.btn.s{background:transparent;color:var(--pri);border:1px solid var(--pri)}
+.lab{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:760px){.lab{grid-template-columns:1fr}header{flex-direction:column;align-items:flex-start;gap:6px}}
+.out{background:var(--code);border:1px solid var(--bd);border-radius:8px;padding:12px;min-height:90px;font:15px "Fira Code",Consolas,monospace;color:var(--ok);white-space:pre-wrap;word-break:break-all}
+.out.err{color:var(--bad)}
+.info{font-size:13.5px;color:var(--acc);margin:6px 0}
+.rot{display:flex;gap:8px;margin:8px 0}
+.rot span{width:44px;height:44px;border:2px solid var(--pri);border-radius:8px;display:grid;place-items:center;font:700 20px "Fira Code",monospace;color:var(--hd);background:var(--code)}
+.rot i{align-self:center;color:var(--acc);font-style:normal}
+#freq{display:flex;align-items:flex-end;gap:2px;height:110px;margin:10px 0 4px}
+#freq div{flex:1;background:linear-gradient(180deg,#22d3ee,#6d8cff);border-radius:3px 3px 0 0;min-height:2px;position:relative}
+#freq div.top{background:var(--ok)}
+#freq div span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font:11px monospace;color:var(--acc)}
+#fq{margin-bottom:22px}
+#bf{max-height:230px;overflow:auto;font:14px "Fira Code",monospace}
+#bf div{padding:2px 0;border-bottom:1px solid rgba(100,140,220,.15)}#bf b{color:var(--pink);display:inline-block;width:52px}
+.meter{height:8px;border-radius:99px;background:var(--code);overflow:hidden;margin:8px 0}.meter i{display:block;height:100%;width:0;transition:width .3s}
+footer{text-align:center;color:var(--acc);font-size:14px;padding:20px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
 </head>
 <body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<header>
+  <a class="logo" href="#lab" title="Открыть лабораторию">cryptan</a>
+  <nav role="tablist" aria-label="Разделы">
+    <button class="tab-btn" role="tab" data-tab="intro">Введение</button>
+    <button class="tab-btn" role="tab" data-tab="types">Виды шифров</button>
+    <button class="tab-btn" role="tab" data-tab="caesar">Цезарь</button>
+    <button class="tab-btn" role="tab" data-tab="vigenere">Виженер</button>
+    <button class="tab-btn" role="tab" data-tab="enigma">Энигма</button>
+    <button class="tab-btn" role="tab" data-tab="aes">AES</button>
+    <button class="tab-btn" role="tab" data-tab="compare">Сравнение и аналоги</button>
+    <button class="tab-btn" role="tab" data-tab="lab">Лаборатория</button>
+  </nav>
+</header>
+<main>
 
-    <canvas id="bg-canvas"></canvas>
-
-    <header>
-        <!-- Интерактивное название KRYP с переходoм в Лабораторию -->
-        <div class="logo" onclick="openTab('lab')">
-            KRYP<span>.EDU</span>
-        </div>
-        <nav>
-            <button type="button" class="tab-btn active" data-tab="intro" onclick="openTab('intro', event)">Введение</button>
-            <button type="button" class="tab-btn" data-tab="caesar" onclick="openTab('caesar', event)">Цезарь</button>
-            <button type="button" class="tab-btn" data-tab="vigenere" onclick="openTab('vigenere', event)">Виженер</button>
-            <button type="button" class="tab-btn" data-tab="enigma" onclick="openTab('enigma', event)">Энигма</button>
-            <button type="button" class="tab-btn" data-tab="aes" onclick="openTab('aes', event)">AES</button>
-            <button type="button" class="tab-btn" data-tab="compare" onclick="openTab('compare', event)">Сравнение & Аналоги</button>
-            <button type="button" class="tab-btn" data-tab="lab" onclick="openTab('lab', event)" style="border-color: var(--accent); color: var(--accent);">Лаборатория</button>
-        </nav>
-    </header>
-
-    <div class="main-container">
-
-        <!-- TAB 1: INTRO -->
-        <div id="intro" class="tab-content active">
-            <div class="card">
-                <h1>Эволюция методов шифрования: от Цезаря до AES</h1>
-                <p>Учебно-исследовательский проект по криптографии.</p>
-                
-                <h2>Задачи проекта</h2>
-                <ul>
-                    <li><strong>Исторический контекст:</strong> от симметричной подстановки до асимметричных шифров.</li>
-                    <li><strong>Математическая модель:</strong> модульная арифметика, полиалфавитные сдвиги и операции над полями Галуа.</li>
-                    <li><strong>Криптоанализ:</strong> частотный анализ, поиск повторов и методы полного перебора (Brute-Force).</li>
-                    <li><strong>Лаборатория:</strong> шифрование и дешифрование данных в реальном времени.</li>
-                </ul>
-            </div>
-        </div>
-
-        <!-- TAB 2: CAESAR -->
-        <div id="caesar" class="tab-content">
-            <div class="card">
-                <h1>Шифр Цезаря (Caesar Cipher)</h1>
-                <p>Моноалфавитный шифр замены со сдвигом символов на фиксированное число позиций.</p>
-
-                <h2>Математическая модель</h2>
-                <div class="formula-box">
-E_k(x) = (x + k) mod n  (Шифрование)
-D_k(x) = (x - k + n) mod n  (Дешифрование)
-
-Где:
-• x — индекс символа
-• k — ключ (сдвиг)
-• n — размер алфавита (26 для EN, 33 для RU)
-                </div>
-
-                <h2>Уязвимости</h2>
-                <p>Сохраняет частотные характеристики языка. Взламывается частотным анализом или методом Brute-Force.</p>
-                <div class="formula-box">
-Сложность взлома: O(n) — 25 вариантов для EN, 32 для RU.
-                </div>
-            </div>
-        </div>
-
-        <!-- TAB 3: VIGENERE -->
-        <div id="vigenere" class="tab-content">
-            <div class="card">
-                <h1>Шифр Виженера (Vigenère Cipher)</h1>
-                <p>Полиалфавитный шифр замены. Использует ключевое слово для динамического сдвига символов.</p>
-
-                <h2>Математическая модель</h2>
-                <div class="formula-box">
-C_i = (P_i + K_(i mod m)) mod n
-P_i = (C_i - K_(i mod m) + n) mod n
-
-Где:
-• P_i — символ открытого текста
-• K_j — символ ключа
-• m — длина ключа
-                </div>
-
-                <h2>Криптоанализ</h2>
-                <p>Взламывается определением длины ключа (метод Касиски, индекс совпадений) и последующим частотным анализом столбцов.</p>
-            </div>
-        </div>
-
-        <!-- TAB 4: ENIGMA -->
-        <div id="enigma" class="tab-content">
-            <div class="card">
-                <h1>Шифровальная машина «Энигма»</h1>
-                <p>Электромеханическая роторная система периода Второй мировой войны.</p>
-
-                <h2>Компоненты устройства</h2>
-                <ul>
-                    <li><strong>Коммутационная панель:</strong> перестановка пар букв.</li>
-                    <li><strong>Роторы:</strong> динамическая смена схемы замены при каждом нажатии.</li>
-                    <li><strong>Рефлектор:</strong> отправка сигнала обратно через роторы. Исключает шифрование символа в самого себя.</li>
-                </ul>
-
-                <h2>Криптоанализ</h2>
-                <p>Атака строилась на уязвимости рефлектора и применении специализированных вычислительных машин Turing Bombe.</p>
-            </div>
-        </div>
-
-        <!-- TAB 5: AES -->
-        <div id="aes" class="tab-content">
-            <div class="card">
-                <h1>AES (Advanced Encryption Standard)</h1>
-                <p>Современный симметричный блочный шифр (размер блока — 128 бит).</p>
-
-                <h2>Операции раунда</h2>
-                <ol>
-                    <li><strong>SubBytes:</strong> нелинейная замена байтов (S-Box).</li>
-                    <li><strong>ShiftRows:</strong> циклический сдвиг строк.</li>
-                    <li><strong>MixColumns:</strong> перемешивание столбцов над GF(2^8).</li>
-                    <li><strong>AddRoundKey:</strong> XOR с раундовым ключом.</li>
-                </ol>
-
-                <div class="formula-box">
-Стойкость AES-256: 2^256 вариантов ключа.
-Полный перебор невозможен на существующем оборудовании.
-                </div>
-            </div>
-        </div>
-
-        <!-- TAB 6: COMPARE -->
-        <div id="compare" class="tab-content">
-            <div class="card">
-                <h1>Сравнение алгоритмов</h1>
-                <div class="table-responsive">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Алгоритм</th>
-                                <th>Тип</th>
-                                <th>Размер ключа</th>
-                                <th>Стойкость</th>
-                                <th>Главная уязвимость</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td><strong>Цезарь</strong></td>
-                                <td>Моноалфавитный</td>
-                                <td>1–32</td>
-                                <td>Очень низкая</td>
-                                <td>Частотный анализ, Brute-Force</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Виженер</strong></td>
-                                <td>Полиалфавитный</td>
-                                <td>Переменный</td>
-                                <td>Низкая</td>
-                                <td>Метод Касиски</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Энигма</strong></td>
-                                <td>Роторный</td>
-                                <td>~77–88 бит</td>
-                                <td>Средняя</td>
-                                <td>Ограничение рефлектора, человеческий фактор</td>
-                            </tr>
-                            <tr>
-                                <td><strong>AES-256</strong></td>
-                                <td>Блочный (SPN)</td>
-                                <td>256 бит</td>
-                                <td>Высокая</td>
-                                <td>Атаки по побочным каналам</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <h2>Современные альтернативы</h2>
-                <ul>
-                    <li><strong>ChaCha20:</strong> высокоскоростной потоковый шифр.</li>
-                    <li><strong>RSA / ECC:</strong> асимметричные алгоритмы подписи и обмена ключами.</li>
-                    <li><strong>Кузнечик (ГОСТ Р 34.12-2015):</strong> блочный шифр (128 бит).</li>
-                </ul>
-            </div>
-        </div>
-
-        <!-- TAB 7: LAB -->
-        <div id="lab" class="tab-content">
-            <div class="card">
-                <h1>Лаборатория</h1>
-                <p>Тестирование алгоритмов в реальном времени.</p>
-                
-                <div class="lab-grid">
-                    <div>
-                        <div class="form-group">
-                            <label for="lab-algo">Алгоритм:</label>
-                            <select id="lab-algo">
-                                <option value="caesar">Шифр Цезаря</option>
-                                <option value="vigenere">Шифр Виженера</option>
-                                <option value="enigma">Энигма (3 ротора)</option>
-                                <option value="aes">AES-256</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="lab-mode">Режим:</label>
-                            <select id="lab-mode">
-                                <option value="encrypt">Зашифровать</option>
-                                <option value="decrypt">Расшифровать</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="lab-key">Ключ / Сдвиг / Роторы:</label>
-                            <input type="text" id="lab-key" value="3" placeholder="Введите ключ">
-                        </div>
-
-                        <div class="form-group">
-                            <label for="lab-input">Текст:</label>
-                            <textarea id="lab-input" rows="4" placeholder="Введите текст...">HELLOCRYPTO</textarea>
-                        </div>
-
-                        <button type="button" class="btn-action" id="run-lab-btn" onclick="runLab()">Выполнить</button>
-                    </div>
-
-                    <div>
-                        <div class="form-group">
-                            <label>Результат:</label>
-                            <div id="lab-output" class="formula-box" style="min-height: 220px; word-break: break-all; margin-top:0;">
-                                Результат появится здесь...
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
+<section id="intro" class="tab" role="tabpanel">
+  <div class="card">
+    <h1>Эволюция методов шифрования: от Цезаря до AES</h1>
+    <p>Криптография прошла путь от сдвига букв на несколько позиций до алгоритмов, которые защищают банки и мессенджеры. Этот сайт показывает путь на четырёх шифрах: у каждого есть теория, математическая модель и работающая демонстрация в лаборатории.</p>
+    <h3>Цель и задачи</h3>
+    <ul>
+      <li>Разобрать устройство и слабые места Цезаря, Виженера, Энигмы и AES.</li>
+      <li>Реализовать шифры в коде и сравнить их стойкость.</li>
+      <li>Показать на практике взлом слабых шифров: перебор и частотный анализ.</li>
+      <li>Сравнить сайт с существующими аналогами.</li>
+    </ul>
+    <h3>Ключевые понятия</h3>
+    <p><b>Открытый текст</b> превращается в <b>шифротекст</b> по алгоритму и <b>ключу</b>. Принцип Керкгоффса: стойкость должна держаться только на секретности ключа, а алгоритм может быть известен всем.</p>
+  </div>
+  <div class="card">
+    <h2>Хронология</h2>
+    <div class="grid">
+      <div class="mini"><b>~50 г. до н.э.</b><br>Цезарь: сдвиг алфавита</div>
+      <div class="mini"><b>1553–1586</b><br>Виженер: ключевое слово</div>
+      <div class="mini"><b>1918–1945</b><br>Энигма: электромеханика</div>
+      <div class="mini"><b>1977</b><br>DES: первый стандарт</div>
+      <div class="mini"><b>2001</b><br>AES: стандарт сегодня</div>
     </div>
+  </div>
+  <div class="card">
+    <h2>Что в лаборатории</h2>
+    <p>Пять шифров (Цезарь, Атбаш, Виженер, Энигма, AES), перебор сдвигов Цезаря, частотный анализ, определение длины ключа Виженера, мини-RSA, хэши с лавинным эффектом и оценка пароля. <a href="#lab" style="color:var(--ok)">Открыть лабораторию</a></p>
+  </div>
+</section>
 
-    <footer>
-        <p>© KRYP — Учебно-исследовательский проект по криптографии.</p>
-    </footer>
+<section id="types" class="tab" role="tabpanel">
+  <div class="card">
+    <h1>Виды шифров</h1>
+    <p>Шифры классифицируют по нескольким независимым признакам: сколько ключей, как преобразуется текст и как обрабатываются данные. Один шифр попадает сразу в несколько групп. Например, AES — симметричный блочный шифр на основе SP-сети.</p>
+    <div class="tw"><table>
+      <tr><th>Вид</th><th>Идея</th><th>Примеры</th><th>Главная слабость</th></tr>
+      <tr><td>Моноалфавитная подстановка</td><td>Каждая буква всегда заменяется одной и той же</td><td>Цезарь, Атбаш, аффинный</td><td>Частотный анализ</td></tr>
+      <tr><td>Полиалфавитная подстановка</td><td>Замена зависит от позиции и ключа</td><td>Виженер, Вернам</td><td>Короткий ключ (метод Касиски)</td></tr>
+      <tr><td>Перестановка</td><td>Буквы те же, порядок другой</td><td>Скитала, столбцовая</td><td>Частоты букв сохраняются</td></tr>
+      <tr><td>Роторные машины</td><td>Подстановка, меняющаяся при каждой букве</td><td>Энигма</td><td>Структурные закономерности</td></tr>
+      <tr><td>Блочные</td><td>Данные режутся на блоки, блок шифруется целиком</td><td>DES, AES, «Кузнечик»</td><td>Ошибки режима работы (ECB)</td></tr>
+      <tr><td>Поточные</td><td>Текст складывается с псевдослучайной гаммой</td><td>ChaCha20, RC4</td><td>Повтор гаммы</td></tr>
+      <tr><td>Асимметричные</td><td>Пара ключей: открытый и закрытый</td><td>RSA, ECC, Диффи–Хеллман</td><td>Медленные, нужна защита от подмены ключей</td></tr>
+    </table></div>
+  </div>
 
-    <script>
-        window.openTab = function(tabId, evt) {
-            const targetTab = document.getElementById(tabId);
-            if (!targetTab) return;
+  <div class="card">
+    <h2>1. По числу ключей</h2>
+    <h3>Симметричные шифры</h3>
+    <p>Отправитель и получатель используют один секретный ключ. Алгоритмы очень быстрые, поэтому ими шифруют большие объёмы данных: диски, видео, трафик. Проблемы две: ключ нужно сначала безопасно передать, и для общения n людей друг с другом требуется n(n−1)/2 разных ключей.</p>
+    <h3>Асимметричные шифры</h3>
+    <p>Ключей два, они связаны математически. Открытым ключом шифруют сообщение или проверяют подпись, закрытым расшифровывают или подписывают. Закрытый ключ не покидает владельца, поэтому секретный канал для обмена не нужен, а ещё появляется цифровая подпись. Цена — скорость: они на порядки медленнее симметричных.</p>
+    <p>На практике их сочетают (гибридное шифрование). В HTTPS асимметричная криптография договаривается о коротком сеансовом ключе, а дальше весь трафик шифрует AES.</p>
+    <h3>Хэш-функции</h3>
+    <p>Это не шифры: ключа нет, обратного хода нет. Функция превращает данные любой длины в «отпечаток» фиксированной длины (SHA-256 даёт 256 бит). Хэши нужны для проверки целостности, хранения паролей и цифровой подписи.</p>
+  </div>
 
-            const allTabs = document.querySelectorAll('.tab-content');
-            allTabs.forEach(el => el.classList.remove('active'));
+  <div class="card">
+    <h2>2. По способу преобразования</h2>
+    <h3>Шифры подстановки</h3>
+    <ul>
+      <li><b>Моноалфавитные.</b> Цезарь сдвигает алфавит, Атбаш отражает его (А↔Я, Б↔Ю). Аффинный шифр E(x) = (a·x + b) mod n обобщает Цезаря: число a должно быть взаимно просто с n, иначе расшифровка неоднозначна.</li>
+      <li><b>Полиалфавитные.</b> Виженер использует разные сдвиги по ключевому слову. Шифр Вернама — крайний случай, где ключ такой же длины, как текст.</li>
+      <li><b>Полиграммные.</b> Заменяют сразу группы букв. Плейфер шифрует пары букв по таблице 5×5, шифр Хилла умножает вектор из букв на матрицу-ключ. Частоты отдельных букв скрываются сильнее, но перебор пар всё равно возможен.</li>
+      <li><b>Омофонические.</b> Частая буква получает несколько разных обозначений, чтобы выровнять частоты. Так шифровали дипломатическую переписку в Средние века.</li>
+    </ul>
+    <h3>Шифры перестановки</h3>
+    <p>Буквы не заменяются, а перемешиваются. В скитале текст пишется вдоль намотанной на цилиндр ленты. В столбцовой перестановке текст записывают по строкам таблицы и читают по столбцам в порядке, заданном ключом. Частоты букв остаются прежними, поэтому такой шифр сразу выдаёт, что в нём обычный язык, и взламывается подбором анаграмм.</p>
+    <h3>Комбинированные схемы</h3>
+    <p>Клод Шеннон (1949) сформулировал два принципа стойкого шифра: <b>путаница</b> (связь ключа и шифротекста запутана) и <b>диффузия</b> (один символ текста влияет на много символов шифротекста). Современные шифры достигают этого повторением раундов из подстановок и перестановок.</p>
+    <ul>
+      <li><b>Сеть Фейстеля</b> (DES, ГОСТ 28147-89): блок делится на две половины, в каждом раунде одна половина преобразуется функцией с раундовым ключом и складывается с другой. Расшифровка использует те же раунды в обратном порядке.</li>
+      <li><b>SP-сеть</b> (AES): в каждом раунде весь блок проходит подстановку S-box и линейное перемешивание.</li>
+    </ul>
+  </div>
 
-            const allBtns = document.querySelectorAll('.tab-btn');
-            allBtns.forEach(el => el.classList.remove('active'));
+  <div class="card">
+    <h2>3. Блочные и поточные шифры</h2>
+    <h3>Блочные и режимы работы</h3>
+    <p>Блочный шифр обрабатывает блок фиксированного размера (у AES 128 бит). Чтобы шифровать сообщение длиннее блока, используют режим:</p>
+    <ul>
+      <li><b>ECB:</b> каждый блок шифруется отдельно. Одинаковые блоки дают одинаковый шифротекст, и на зашифрованной картинке остаётся видимым силуэт. Использовать нельзя.</li>
+      <li><b>CBC:</b> перед шифрованием блок складывается с предыдущим шифроблоком, первый блок с вектором инициализации (IV). Именно этот режим в лаборатории.</li>
+      <li><b>CTR:</b> шифруется счётчик, результат складывается с текстом. Блочный шифр превращается в поточный, блоки можно считать параллельно.</li>
+      <li><b>GCM:</b> CTR плюс проверка целостности. Современный стандарт в TLS.</li>
+    </ul>
+    <h3>Поточные шифры</h3>
+    <p>Генератор из короткого ключа выдаёт длинную псевдослучайную последовательность (гамму), которая побитно складывается с текстом операцией XOR. Примеры: ChaCha20 (современный), RC4 (устарел), A5/1 в сетях GSM (взломан). Главное правило: нельзя использовать одну гамму дважды. Если сложить два шифротекста, гамма сокращается, и остаётся сумма двух открытых текстов.</p>
+  </div>
 
-            targetTab.classList.add('active');
+  <div class="card">
+    <h2>4. Одноразовый блокнот</h2>
+    <p>Если ключ полностью случаен, не короче сообщения, секретен и используется один раз, шифр теоретически невзламываем: Шеннон доказал это в 1949 году. Любой шифротекст можно расшифровать в любое осмысленное сообщение той же длины, поэтому подбор ничего не даёт. Пример побитового сложения:</p>
+    <div class="box">01001000 (текст) XOR 10110101 (ключ) = 11111101 (шифротекст)</div>
+    <p>Недостаток практический: ключ нужно сгенерировать и доставить в таком же объёме, как само сообщение, и никогда не использовать повторно. Поэтому одноразовые блокноты применяли для особо важной связи (например, горячая линия Москва–Вашингтон), а в обычных системах используют поточные шифры.</p>
+  </div>
 
-            if (evt) {
-                const clickedBtn = evt.currentTarget || evt.target;
-                if (clickedBtn && clickedBtn.classList) {
-                    clickedBtn.classList.add('active');
-                }
-            } else {
-                const matchingBtn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
-                if (matchingBtn) matchingBtn.classList.add('active');
-            }
-        };
+  <div class="card">
+    <h2>5. Асимметричные алгоритмы</h2>
+    <h3>RSA</h3>
+    <div class="box">n = p·q,  φ = (p−1)(q−1),  e·d ≡ 1 (mod φ)<br>Шифрование: c = m<sup>e</sup> mod n<br>Расшифровка: m = c<sup>d</sup> mod n</div>
+    <p>Открытый ключ — пара (e, n), закрытый — (d, n). Учебный пример: p = 61, q = 53, n = 3233, φ = 3120, e = 17, d = 2753. Число 65 превращается в 2790 и обратно. Стойкость держится на том, что разложить большое n на простые множители вычислительно трудно: в реальных системах n содержит 2048 бит и более. Проверить расчёты можно в блоке «Мини-RSA» в лаборатории.</p>
+    <h3>Диффи–Хеллман</h3>
+    <p>Две стороны договариваются об общем секрете по открытому каналу. Каждая выбирает секретное число (a и b) и отправляет g<sup>a</sup> mod p и g<sup>b</sup> mod p. Общий ключ g<sup>ab</sup> mod p вычисляют оба, а подслушивающий должен решать задачу дискретного логарифма.</p>
+    <h3>Эллиптические кривые (ECC)</h3>
+    <p>Те же идеи на группе точек эллиптической кривой. Ключи получаются короче: 256-битный ключ ECC даёт примерно ту же стойкость, что RSA на 3072 бита. Поэтому ECC удобен для телефонов и смарт-карт.</p>
+  </div>
 
-        function caesarCipher(text, shift) {
-            const alphaUpperEn = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-            const alphaLowerEn = 'abcdefghijklmnopqrstuvwxyz';
-            const alphaUpperRu = 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ';
-            const alphaLowerRu = 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя';
+  <div class="card">
+    <h2>6. Что не является шифрованием</h2>
+    <ul>
+      <li><b>Кодирование</b> (Base64, азбука Морзе, ASCII, hex) меняет форму записи без секретного ключа, так что прочитать может любой.</li>
+      <li><b>Стеганография</b> прячет сам факт сообщения, например в младших битах пикселей картинки. С шифрованием её сочетают: сначала шифруют, потом прячут.</li>
+      <li><b>Хэширование</b> необратимо и ключа не имеет.</li>
+    </ul>
+  </div>
 
-            return text.split('').map(c => {
-                if (alphaUpperEn.includes(c)) {
-                    let idx = alphaUpperEn.indexOf(c);
-                    return alphaUpperEn[(idx + shift % 26 + 26) % 26];
-                } else if (alphaLowerEn.includes(c)) {
-                    let idx = alphaLowerEn.indexOf(c);
-                    return alphaLowerEn[(idx + shift % 26 + 26) % 26];
-                } else if (alphaUpperRu.includes(c)) {
-                    let idx = alphaUpperRu.indexOf(c);
-                    return alphaUpperRu[(idx + shift % 33 + 33) % 33];
-                } else if (alphaLowerRu.includes(c)) {
-                    let idx = alphaLowerRu.indexOf(c);
-                    return alphaLowerRu[(idx + shift % 33 + 33) % 33];
-                }
-                return c;
-            }).join('');
-        }
+  <div class="card">
+    <h2>Проверьте себя</h2>
+    <div id="quiz"></div>
+    <button class="btn" id="qBtn">Проверить</button>
+    <div class="info" id="qRes"></div>
+  </div>
+</section>
 
-        function vigenereCipher(text, key, encrypt = true) {
-            if (!key) return text;
-            text = text.toUpperCase();
-            key = key.toUpperCase().replace(/[^A-Z]/g, '');
-            if (!key) return text;
+<section id="caesar" class="tab" role="tabpanel">
+  <div class="card">
+    <h1>Шифр Цезаря</h1>
+    <p>Каждая буква заменяется буквой, стоящей на k позиций дальше по алфавиту. Юлий Цезарь (100–44 гг. до н.э.) использовал сдвиг 3 для военной переписки.</p>
+    <div class="box">E(x) = (x + k) mod n<br>D(y) = (y − k) mod n</div>
+    <p>x — номер буквы (с нуля), k — ключ, n — длина алфавита (26 для английского, 33 для русского).</p>
+    <h3>Пример: ключ k = 3, русский алфавит с «Ё»</h3>
+    <div class="tw"><table><tr><th>Открытый текст</th><td class="m">П Р И В Е Т</td></tr><tr><th>Номера</th><td class="m">16 17 9 2 5 19</td></tr><tr><th>+ 3 (mod 33)</th><td class="m">19 20 12 5 8 22</td></tr><tr><th>Шифротекст</th><td class="m">Т У Л Е З Х</td></tr></table></div>
+    <h3>Слабости</h3>
+    <p>Ключей всего n − 1: 25 для английского и 32 для русского. Перебор занимает секунды. Кроме того, шифр сохраняет частоты букв, поэтому самая частая буква шифротекста выдаёт сдвиг. Оба способа можно проверить в лаборатории.</p>
+  </div>
+</section>
 
-            let result = '';
-            let ki = 0;
-            const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+<section id="vigenere" class="tab" role="tabpanel">
+  <div class="card">
+    <h1>Шифр Виженера</h1>
+    <p>Полиалфавитный шифр: ключевое слово повторяется под текстом, и каждая буква сдвигается на номер своей буквы ключа. Метод описал Джован Беллазо (1553), позже его приписали Блезу де Виженеру (1586). Шифр считали «невзламываемым» около 300 лет.</p>
+    <div class="box">E(x<sub>i</sub>) = (x<sub>i</sub> + k<sub>i mod m</sub>) mod n<br>D(y<sub>i</sub>) = (y<sub>i</sub> − k<sub>i mod m</sub>) mod n</div>
+    <p>m — длина ключевого слова. Одна и та же буква открытого текста даёт разные буквы шифротекста, поэтому простой частотный анализ не работает.</p>
+    <h3>Пример: ключ «КЛЮЧ»</h3>
+    <div class="tw"><table><tr><th>Текст</th><td class="m">П Р И В Е Т</td></tr><tr><th>Ключ</th><td class="m">К Л Ю Ч К Л</td></tr><tr><th>Сумма (mod 33)</th><td class="m">27 29 7 26 16 31</td></tr><tr><th>Шифротекст</th><td class="m">Ъ Ь Ж Щ П Ю</td></tr></table></div>
+    <h3>Криптоанализ</h3>
+    <p>Метод Касиски (1863) ищет повторяющиеся фрагменты шифротекста: расстояния между ними кратны длине ключа. Когда длина известна, текст делится на m столбцов, и каждый взламывается как шифр Цезаря.</p>
+  </div>
+</section>
 
-            for (let i = 0; i < text.length; i++) {
-                const c = text[i];
-                const idx = alpha.indexOf(c);
-                if (idx !== -1) {
-                    const kShift = alpha.indexOf(key[ki % key.length]);
-                    const shift = encrypt ? kShift : (26 - kShift);
-                    result += alpha[(idx + shift) % 26];
-                    ki++;
-                } else {
-                    result += c;
-                }
-            }
-            return result;
-        }
+<section id="enigma" class="tab" role="tabpanel">
+  <div class="card">
+    <h1>Энигма</h1>
+    <p>Электромеханическая машина, запатентованная Артуром Шербиусом в 1918 году и массово применявшаяся Германией во Второй мировой войне. Нажатие клавиши замыкает цепь, ток проходит через роторы, рефлектор и обратно, и загорается лампа шифротекста.</p>
+    <h3>Узлы машины</h3>
+    <ul>
+      <li><b>Роторы (3 из 5):</b> каждый задаёт подстановку букв и после каждой буквы поворачивается. Правый шагает всегда, средний и левый по «зубцам».</li>
+      <li><b>Рефлектор:</b> отражает ток обратно. Благодаря ему шифрование и расшифровка идентичны.</li>
+      <li><b>Коммутационная панель:</b> до 10 пар букв меняются местами до и после роторов.</li>
+    </ul>
+    <div class="note">Модель в лаборатории настоящая: роторы I–III, рефлектор B, зубцы Q/E/V, двойной шаг и коммутационная панель. Нет только колец (Ringstellung), поэтому кольца всегда в положении A.</div>
+    <h3>Число настроек</h3>
+    <p>Порядок роторов (60) × стартовые позиции (17 576) × панель из 10 пар (около 1,5·10¹⁴) даёт примерно 1,6·10²⁰ вариантов. С учётом колец получается около 10²³, то есть ~77 бит.</p>
+    <h3>Слабость и взлом</h3>
+    <p>Буква никогда не шифруется сама в себя. Эту закономерность использовали польские математики (Мариан Реевский) и британская группа в Блетчли-Парке (Алан Тьюринг, машина «Бомба»): они отбрасывали невозможные настройки.</p>
+  </div>
+</section>
 
-        class EnigmaSimple {
-            constructor(positions) {
-                this.alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-                this.r1 = 'EKMFLGDQVZNTOWYHXUSPAIBRCJ';
-                this.r2 = 'AJDKSIRUXBLHWTMCQGZNPYFVOE';
-                this.r3 = 'BDFHJLCPRTXVZNYEIWGAKMUSQO';
-                this.reflector = 'YRUHQSLDPXNGOKMIEBFZCWVJAT';
+<section id="aes" class="tab" role="tabpanel">
+  <div class="card">
+    <h1>AES</h1>
+    <p>DES с ключом 56 бит к 1999 году взломали за 22 часа. В 2001 году NIST выбрал по конкурсу алгоритм Rijndael (Дэмен и Рэймен, Бельгия) как стандарт AES.</p>
+    <div class="tw"><table><tr><th>Параметр</th><th>Значение</th></tr><tr><td>Тип</td><td>Симметричный блочный шифр</td></tr><tr><td>Блок</td><td>128 бит (матрица 4×4 байта)</td></tr><tr><td>Ключ / раунды</td><td>128 / 10, 192 / 12, 256 / 14</td></tr></table></div>
+    <h3>Раунд состоит из четырёх операций</h3>
+    <ul>
+      <li><b>SubBytes:</b> замена каждого байта по таблице S-box (нелинейность).</li>
+      <li><b>ShiftRows:</b> циклический сдвиг строк матрицы на 0, 1, 2, 3 байта.</li>
+      <li><b>MixColumns:</b> умножение столбцов на фиксированную матрицу в поле Галуа GF(2⁸).</li>
+      <li><b>AddRoundKey:</b> XOR с раундовым ключом из процедуры расширения ключа.</li>
+    </ul>
+    <h3>Стойкость</h3>
+    <p>У AES-128 существует 2¹²⁸ ≈ 3,4·10³⁸ ключей. Даже при 10¹⁸ проверок в секунду перебор займёт около 10¹³ лет, а возраст Вселенной около 1,4·10¹⁰ лет. Лавинный эффект: изменение одного бита меняет примерно половину битов шифротекста, поэтому статистика текста пропадает.</p>
+    <div class="note">В лаборатории пароль превращается в ключ функцией PBKDF2-SHA256 (10 000 итераций), а соль и вектор инициализации генерируются случайно. Поэтому один и тот же текст каждый раз даёт новый шифротекст, а расшифровка всё равно работает.</div>
+  </div>
+</section>
 
-                const pos = (positions || 'AAA').toUpperCase();
-                this.p1 = this.alphabet.indexOf(pos[0]) >= 0 ? this.alphabet.indexOf(pos[0]) : 0;
-                this.p2 = this.alphabet.indexOf(pos[1]) >= 0 ? this.alphabet.indexOf(pos[1]) : 0;
-                this.p3 = this.alphabet.indexOf(pos[2]) >= 0 ? this.alphabet.indexOf(pos[2]) : 0;
-            }
+<section id="compare" class="tab" role="tabpanel">
+  <div class="card">
+    <h1>Сравнение шифров</h1>
+    <div class="tw"><table>
+      <tr><th>Критерий</th><th>Цезарь</th><th>Виженер</th><th>Энигма</th><th>AES-256</th></tr>
+      <tr><td>Эпоха</td><td>~50 г. до н.э.</td><td>XVI в.</td><td>1918–1945</td><td>2001</td></tr>
+      <tr><td>Тип</td><td>Подстановка</td><td>Полиалфавитный</td><td>Роторный</td><td>Блочный</td></tr>
+      <tr><td>Ключевое пространство</td><td>25–32 ключа</td><td>n<sup>m</sup></td><td>~10²⁰–10²³</td><td>2²⁵⁶</td></tr>
+      <tr><td>Главная слабость</td><td>Перебор, частоты</td><td>Метод Касиски</td><td>Буква ≠ сама себе</td><td>Слабый пароль</td></tr>
+      <tr><td>Стойкость</td><td><span class="b r">Очень низкая</span></td><td><span class="b r">Низкая</span></td><td><span class="b y">Историческая</span></td><td><span class="b g">Высокая</span></td></tr>
+    </table></div>
+  </div>
+  <div class="card">
+    <h2>Аналоги проекта</h2>
+    <div class="tw"><table>
+      <tr><th>Сервис</th><th>Формат</th><th>Сильные стороны</th><th>Ограничения для обучения</th></tr>
+      <tr><td>CrypTool 2</td><td>Программа для компьютера</td><td>Сотни алгоритмов, визуализация, взлом</td><td>Нужна установка, сложен для новичка</td></tr>
+      <tr><td>dCode.fr</td><td>Сайт</td><td>Огромный каталог шифров и решателей</td><td>Это набор инструментов, а не учебный курс</td></tr>
+      <tr><td>Cryptii</td><td>Сайт</td><td>Цепочки преобразований, открытый код</td><td>Мало теории и объяснений</td></tr>
+      <tr><td><b>cryptan</b></td><td>Сайт</td><td>Теория, математика, история и лаборатория на одной странице, на русском языке, без установки</td><td>Небольшой набор шифров</td></tr>
+    </table></div>
+    <h3>Другие современные алгоритмы</h3>
+    <p>ChaCha20 (потоковый шифр), RSA и ECC (асимметричные: открытый ключ шифрует, закрытый расшифровывает), «Кузнечик» (российский стандарт ГОСТ Р 34.12-2015). Асимметричные методы решают проблему передачи ключа, поэтому в HTTPS они работают вместе с AES.</p>
+  </div>
+  <div class="card">
+    <h2>Выводы</h2>
+    <p>Шифры древности ломаются перебором или статистикой за секунды. Виженер скрыл частоты, но уязвим к анализу повторов. Энигма держалась на огромном числе настроек, но имела структурную слабость. AES убирает закономерности математически, и практически единственный способ его взломать — угадать слабый пароль. Стойкость шифра определяется ключом, поэтому важна длина и качество ключа.</p>
+  </div>
+</section>
 
-            step() {
-                this.p1 = (this.p1 + 1) % 26;
-                if (this.p1 === 0) {
-                    this.p2 = (this.p2 + 1) % 26;
-                    if (this.p2 === 0) {
-                        this.p3 = (this.p3 + 1) % 26;
-                    }
-                }
-            }
+<section id="lab" class="tab" role="tabpanel">
+  <div class="card">
+    <h1>Лаборатория</h1>
+    <div class="lab">
+      <div>
+        <label for="algo">Алгоритм</label>
+        <select id="algo"><option value="caesar">Цезарь</option><option value="vigenere">Виженер</option><option value="atbash">Атбаш</option><option value="enigma">Энигма</option><option value="aes">AES-256</option></select>
+        <label for="mode">Режим</label>
+        <select id="mode"><option value="enc">Зашифровать</option><option value="dec">Расшифровать</option></select>
+        <div id="k-caesar"><label for="kc">Сдвиг k (целое число)</label><input id="kc" type="number" value="3"></div>
+        <div id="k-vigenere" hidden><label for="kv">Ключевое слово (буквы русские или латинские)</label><input id="kv" value="КЛЮЧ"></div>
+        <div id="k-enigma" hidden><label for="ke">Позиции роторов (3 буквы A–Z)</label><input id="ke" value="AAA" maxlength="3"><label for="kp">Коммутация: пары через пробел (например AB CD)</label><input id="kp" placeholder="AB CD EF"></div>
+        <div id="k-aes" hidden><label for="ka">Пароль</label><input id="ka" value="SecretPass2026"></div>
+        <label for="txt">Текст</label>
+        <textarea id="txt">ПРИВЕТ МИР</textarea>
+        <button class="btn" id="run">Выполнить</button>
+      </div>
+      <div>
+        <label>Результат</label>
+        <div class="out" id="out" aria-live="polite"></div>
+        <div class="info" id="info"></div>
+        <div id="rot"></div>
+        <button class="btn s" id="copy">Копировать</button>
+        <button class="btn s" id="swap">Результат во вход</button>
+      </div>
+    </div>
+  </div>
 
-            mapChar(c, rotor, pos, forward = true) {
-                const idx = this.alphabet.indexOf(c);
-                if (idx === -1) return c;
+  <div class="card">
+    <h2>Взлом: перебор сдвигов Цезаря</h2>
+    <p>Вставьте шифротекст в поле «Текст» и нажмите кнопку. Один из вариантов будет осмысленным.</p>
+    <button class="btn" id="bfBtn">Перебрать все сдвиги</button>
+    <div class="out" id="bf"></div>
+  </div>
 
-                if (forward) {
-                    const shiftIdx = (idx + pos) % 26;
-                    const charOut = rotor[shiftIdx];
-                    const origIdx = (this.alphabet.indexOf(charOut) - pos + 26) % 26;
-                    return this.alphabet[origIdx];
-                } else {
-                    const shiftIdx = (idx + pos) % 26;
-                    const charIn = this.alphabet[shiftIdx];
-                    const rIdx = rotor.indexOf(charIn);
-                    const origIdx = (rIdx - pos + 26) % 26;
-                    return this.alphabet[origIdx];
-                }
-            }
+  <div class="card">
+    <h2>Частотный анализ</h2>
+    <p>Строит гистограмму букв из поля «Текст» и подсказывает сдвиг, если шифр — Цезарь.</p>
+    <button class="btn" id="fqBtn">Построить гистограмму</button>
+    <div id="freq"></div><div id="fq" class="info"></div>
+  </div>
 
-            process(text) {
-                text = text.toUpperCase();
-                let res = '';
-                for (let char of text) {
-                    if (this.alphabet.includes(char)) {
-                        this.step();
-                        let c = char;
-                        c = this.mapChar(c, this.r1, this.p1, true);
-                        c = this.mapChar(c, this.r2, this.p2, true);
-                        c = this.mapChar(c, this.r3, this.p3, true);
+  <div class="card">
+    <h2>Длина ключа Виженера</h2>
+    <p>Вставьте шифротекст (лучше 150 букв и больше) в поле «Текст». Если длина ключа угадана верно, каждый столбец ведёт себя как обычный язык: индекс совпадений около 0,055 для русского и 0,067 для английского. При неверной длине он заметно ниже.</p>
+    <button class="btn" id="icBtn">Определить длину ключа</button>
+    <div class="out" id="icOut"></div>
+  </div>
 
-                        const rIdx = this.alphabet.indexOf(c);
-                        c = this.reflector[rIdx];
+  <div class="card">
+    <h2>Мини-RSA</h2>
+    <p>Игрушечные числа показывают принцип: в жизни простые числа имеют сотни цифр.</p>
+    <div class="grid">
+      <div><label for="rp">Простое p</label><input id="rp" value="61"></div>
+      <div><label for="rq">Простое q</label><input id="rq" value="53"></div>
+      <div><label for="re">Открытая экспонента e</label><input id="re" value="17"></div>
+      <div><label for="rm">Сообщение m (число меньше n)</label><input id="rm" value="65"></div>
+    </div>
+    <button class="btn" id="rsaBtn">Посчитать</button>
+    <div class="out" id="rsaOut"></div>
+  </div>
 
-                        c = this.mapChar(c, this.r3, this.p3, false);
-                        c = this.mapChar(c, this.r2, this.p2, false);
-                        c = this.mapChar(c, this.r1, this.p1, false);
+  <div class="lab">
+    <div class="card">
+      <h2>Хэши</h2>
+      <p>Хэш — односторонняя «подпись» данных. Из хэша нельзя восстановить текст.</p>
+      <button class="btn" id="hBtn">Хэшировать текст</button><button class="btn s" id="avBtn">Лавинный эффект</button>
+      <div class="out" id="hOut"></div>
+      <div class="note">MD5 считается взломанным (известны коллизии), в защите его не применяют. Для паролей нужны медленные алгоритмы с солью.</div>
+    </div>
+    <div class="card">
+      <h2>Оценка пароля</h2>
+      <label for="pw">Пароль</label>
+      <input id="pw" type="text" autocomplete="off" placeholder="Введите пароль для проверки">
+      <div class="meter"><i id="pm"></i></div>
+      <div class="info" id="pi"></div>
+    </div>
+  </div>
+</section>
 
-                        res += c;
-                    } else {
-                        res += char;
-                    }
-                }
-                return res;
-            }
-        }
+</main>
+<footer>cryptan — учебный проект по информатике. Шифры в лаборатории демонстрационные, для защиты реальных данных используйте проверенные средства.</footer>
 
-        window.runLab = function() {
-            const algo = document.getElementById('lab-algo').value;
-            const mode = document.getElementById('lab-mode').value;
-            const input = document.getElementById('lab-input').value;
-            const key = document.getElementById('lab-key').value;
-            const resultBox = document.getElementById('lab-output');
+<script>
+const $=id=>document.getElementById(id);
+const mod=(a,n)=>((a%n)+n)%n;
 
-            if (!input) {
-                resultBox.innerText = 'Введите текст.';
-                return;
-            }
+/* ===== CORE ===== */
+const ALPH={en:['ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'],ru:['АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ','абвгдеёжзийклмнопрстуфхцчшщъыьэюя']};
+function shiftCh(c,s){
+  for(const l of ['en','ru']){
+    for(let j=0;j<2;j++){const a=ALPH[l][j],i=a.indexOf(c);if(i>=0)return a[mod(i+s,a.length)];}
+  }
+  return null;
+}
+function caesar(t,s){return [...t].map(c=>shiftCh(c,s)??c).join('');}
+function keyShifts(key){
+  const r=[];
+  for(const c of key){for(const l of ['en','ru']){const i=ALPH[l][0].indexOf(c.toUpperCase());if(i>=0){r.push(i);break;}}}
+  return r;
+}
+function vigenere(t,key,enc){
+  const ks=keyShifts(key);
+  if(!ks.length)throw new Error('Ключ должен содержать хотя бы одну букву (русскую или латинскую).');
+  let j=0;
+  return [...t].map(c=>{const s=shiftCh(c,0);if(s===null)return c;const k=ks[j++%ks.length];return shiftCh(c,enc?k:-k);}).join('');
+}
+const W=['EKMFLGDQVZNTOWYHXUSPAIBRCJ','AJDKSIRUXBLHWTMCQGZNPYFVOE','BDFHJLCPRTXVZNYEIWGAKMUSQO'];
+const NOTCH=[16,4,21],REFL='YRUHQSLDPXNGOKMIEBFZCWVJAT';
+class Enigma{
+  constructor(pos,plug){
+    this.pos=[...(pos.toUpperCase()+'AAA').slice(0,3)].map(c=>{const i=c.charCodeAt(0)-65;return i>=0&&i<26?i:0;});
+    this.pm=[...Array(26).keys()];
+    const used=new Set();
+    (plug||'').toUpperCase().split(/\s+/).forEach(p=>{
+      if(/^[A-Z]{2}$/.test(p)&&p[0]!==p[1]&&!used.has(p[0])&&!used.has(p[1])){
+        const a=p.charCodeAt(0)-65,b=p.charCodeAt(1)-65;this.pm[a]=b;this.pm[b]=a;used.add(p[0]);used.add(p[1]);}
+    });
+  }
+  step(){
+    const [l,m,r]=this.pos;
+    if(m===NOTCH[1]){this.pos[0]=(l+1)%26;this.pos[1]=(m+1)%26;}
+    else if(r===NOTCH[2])this.pos[1]=(m+1)%26;
+    this.pos[2]=(r+1)%26;
+  }
+  fwd(c,k){const p=this.pos[k];return mod(W[k].charCodeAt((c+p)%26)-65-p,26);}
+  bwd(c,k){const p=this.pos[k];return mod(W[k].indexOf(String.fromCharCode(65+(c+p)%26))-p,26);}
+  char(x){
+    this.step();
+    let c=this.pm[x];
+    for(let k=2;k>=0;k--)c=this.fwd(c,k);
+    c=REFL.charCodeAt(c)-65;
+    for(let k=0;k<=2;k++)c=this.bwd(c,k);
+    return String.fromCharCode(65+this.pm[c]);
+  }
+  run(t){return [...t.toUpperCase()].map(ch=>/[A-Z]/.test(ch)?this.char(ch.charCodeAt(0)-65):ch).join('');}
+  posStr(){return this.pos.map(p=>String.fromCharCode(65+p)).join('');}
+}
+function aesKey(pass,salt){return CryptoJS.PBKDF2(pass,salt,{keySize:8,iterations:10000,hasher:CryptoJS.algo.SHA256});}
+function aesEnc(text,pass){
+  if(!pass)throw new Error('Введите пароль.');
+  const salt=CryptoJS.lib.WordArray.random(16),iv=CryptoJS.lib.WordArray.random(16);
+  const ct=CryptoJS.AES.encrypt(text,aesKey(pass,salt),{iv}).ciphertext;
+  return CryptoJS.enc.Base64.stringify(salt.clone().concat(iv).concat(ct));
+}
+function aesDec(b64,pass){
+  if(!pass)throw new Error('Введите пароль.');
+  try{
+    const raw=CryptoJS.enc.Base64.parse(b64.trim()),W32=raw.words;
+    const salt=CryptoJS.lib.WordArray.create(W32.slice(0,4),16),iv=CryptoJS.lib.WordArray.create(W32.slice(4,8),16);
+    const ct=CryptoJS.lib.WordArray.create(W32.slice(8),raw.sigBytes-32);
+    const s=CryptoJS.AES.decrypt({ciphertext:ct},aesKey(pass,salt),{iv}).toString(CryptoJS.enc.Utf8);
+    if(!s)throw 0;return s;
+  }catch(e){throw new Error('Не удалось расшифровать: неверный пароль или повреждённый шифротекст.');}
+}
+function atbash(t){return [...t].map(c=>{for(const l of ['en','ru'])for(let j=0;j<2;j++){const a=ALPH[l][j],i=a.indexOf(c);if(i>=0)return a[a.length-1-i];}return c;}).join('');}
+function lang(t){return /[А-Яа-яЁё]/.test(t)?'ru':'en';}
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+function modPow(b,e,m){let r=1n;b%=m;while(e>0n){if(e&1n)r=r*b%m;b=b*b%m;e>>=1n;}return r;}
+function modInv(a,m){let [r0,r1]=[m,a%m],[t0,t1]=[0n,1n];while(r1){const q=r0/r1;[r0,r1]=[r1,r0-q*r1];[t0,t1]=[t1,t0-q*t1];}return r0===1n?((t0%m)+m)%m:null;}
+function isPrime(n){if(n<2)return false;for(let i=2;i*i<=n;i++)if(n%i===0)return false;return true;}
+function icRows(t){
+  const l=lang(t),A=ALPH[l][0],n=A.length,exp=l==='ru'?0.0553:0.0667;
+  const L=[...t.toUpperCase()].map(c=>A.indexOf(c)).filter(i=>i>=0),rows=[];
+  if(L.length<60)return null;
+  for(let m=1;m<=12;m++){let s=0,c=0;for(let j=0;j<m;j++){const col=L.filter((_,i)=>i%m===j),N=col.length;if(N<2)continue;const f=Array(n).fill(0);col.forEach(i=>f[i]++);s+=f.reduce((a,b)=>a+b*(b-1),0)/(N*(N-1));c++;}rows.push([m,s/c]);}
+  const pick=rows.find(r=>r[1]>=exp*0.85)||rows.reduce((a,b)=>b[1]>a[1]?b:a);
+  return {rows,pick,exp};
+}
+/* ===== END CORE ===== */
 
-            let output = '';
+/* вкладки */
+const TABS=['intro','types','caesar','vigenere','enigma','aes','compare','lab'];
+function show(){
+  let id=location.hash.slice(1);if(!TABS.includes(id))id='intro';
+  document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('active',e.id===id));
+  document.querySelectorAll('.tab-btn').forEach(b=>{const a=b.dataset.tab===id;b.classList.toggle('active',a);b.setAttribute('aria-selected',a);});
+  scrollTo(0,0);
+}
+document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.tab;}));
+addEventListener('hashchange',show);show();
 
-            try {
-                if (algo === 'caesar') {
-                    const shift = parseInt(key) || 0;
-                    output = caesarCipher(input, mode === 'encrypt' ? shift : -shift);
-                } else if (algo === 'vigenere') {
-                    output = vigenereCipher(input, key, mode === 'encrypt');
-                } else if (algo === 'enigma') {
-                    const e = new EnigmaSimple(key || 'AAA');
-                    output = e.process(input);
-                } else if (algo === 'aes') {
-                    if (typeof CryptoJS === 'undefined') {
-                        output = 'Ошибка: Библиотека CryptoJS не доступна.';
-                    } else if (mode === 'encrypt') {
-                        output = CryptoJS.AES.encrypt(input, key || 'secret').toString();
-                    } else {
-                        const bytes = CryptoJS.AES.decrypt(input, key || 'secret');
-                        output = bytes.toString(CryptoJS.enc.Utf8);
-                        if (!output) output = 'Ошибка: неверный ключ или данные.';
-                    }
-                }
-                resultBox.innerText = output;
-            } catch (err) {
-                resultBox.innerText = 'Ошибка: ' + err.message;
-            }
-        };
+/* лаборатория */
+function setOut(t,err){const o=$('out');o.textContent=t;o.classList.toggle('err',!!err);}
+function syncKeys(){
+  const a=$('algo').value;
+  ['caesar','vigenere','enigma','aes'].forEach(k=>$('k-'+k).hidden=k!==a);
+  $('mode').disabled=a==='enigma'||a==='atbash';
+  $('info').textContent={enigma:'Энигма симметрична: режим не нужен, шифрование и расшифровка одинаковы. Работает только с буквами A–Z.',atbash:'Атбаш отражает алфавит (А↔Я, A↔Z). Ключа нет, шифрование и расшифровка одинаковы.'}[a]||'';
+}
+$('algo').addEventListener('change',syncKeys);syncKeys();
+$('run').addEventListener('click',()=>{
+  const a=$('algo').value,enc=$('mode').value==='enc',t=$('txt').value;
+  $('rot').innerHTML='';$('info').textContent='';
+  try{
+    let r;
+    if(a==='caesar'){const k=parseInt($('kc').value,10);if(isNaN(k))throw new Error('Сдвиг должен быть целым числом.');r=caesar(t,enc?k:-k);}
+    else if(a==='vigenere')r=vigenere(t,$('kv').value,enc);
+    else if(a==='atbash')r=atbash(t);
+    else if(a==='enigma'){
+      if(!/[A-Za-z]/.test(t))throw new Error('Энигма шифрует только латинские буквы A–Z. Введите текст латиницей, например HELLO.');
+      const e=new Enigma($('ke').value,$('kp').value),s=e.posStr();r=e.run(t);
+      const rot=$('rot');rot.className='rot';
+      [...s].forEach(c=>{const x=document.createElement('span');x.textContent=c;rot.append(x);});
+      const ar=document.createElement('i');ar.textContent='→';rot.append(ar);
+      [...e.posStr()].forEach(c=>{const x=document.createElement('span');x.textContent=c;rot.append(x);});
+      $('info').textContent='Роторы до и после сообщения. Для расшифровки введите тот же старт и те же пары.';
+    }else{
+      r=enc?aesEnc(t,$('ka').value):aesDec(t,$('ka').value);
+      if(enc)$('info').textContent='AES-256-CBC, ключ из PBKDF2-SHA256 (10 000 итераций), случайные соль и IV: результат каждый раз новый.';
+    }
+    setOut(r);
+  }catch(e){setOut(e.message,true);}
+});
+$('copy').addEventListener('click',()=>{navigator.clipboard&&navigator.clipboard.writeText($('out').textContent);});
+$('swap').addEventListener('click',()=>{if(!$('out').classList.contains('err'))$('txt').value=$('out').textContent;});
 
-        document.addEventListener('DOMContentLoaded', () => {
-            document.querySelectorAll('.tab-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    const tabId = btn.getAttribute('data-tab');
-                    if (tabId) window.openTab(tabId, e);
-                });
-            });
+$('bfBtn').addEventListener('click',()=>{
+  const t=$('txt').value,box=$('bf');box.textContent='';
+  if(!/[A-Za-zА-Яа-яЁё]/.test(t)){box.textContent='Введите шифротекст с буквами в поле «Текст».';return;}
+  const n=ALPH[lang(t)][0].length;
+  for(let s=1;s<n;s++){const d=document.createElement('div'),b=document.createElement('b');b.textContent='k='+s;d.append(b,document.createTextNode(caesar(t,-s)));box.append(d);}
+});
+$('fqBtn').addEventListener('click',()=>{
+  const t=$('txt').value,l=lang(t),A=ALPH[l][0],cnt=Array(A.length).fill(0);
+  for(const c of t.toUpperCase()){const i=A.indexOf(c);if(i>=0)cnt[i]++;}
+  const tot=cnt.reduce((a,b)=>a+b,0),f=$('freq'),q=$('fq');f.textContent='';
+  if(!tot){q.textContent='В тексте нет букв.';return;}
+  const mx=Math.max(...cnt),top=cnt.indexOf(mx);
+  cnt.forEach((c,i)=>{const d=document.createElement('div'),s=document.createElement('span');s.textContent=A[i];d.append(s);d.style.height=(c/mx*100)+'%';d.title=A[i]+': '+(c/tot*100).toFixed(1)+'%';if(i===top)d.className='top';f.append(d);});
+  const ref=l==='ru'?'О':'E',sh=mod(top-A.indexOf(ref),A.length);
+  q.textContent=`Чаще всего встречается «${A[top]}» (${(mx/tot*100).toFixed(1)}%). Если это «${ref}» (самая частая буква языка), то сдвиг k = ${sh}. Проба расшифровки: ${caesar(t,-sh).slice(0,80)}`;
+});
+$('hBtn').addEventListener('click',()=>{
+  const t=$('txt').value;
+  $('hOut').textContent='MD5:\n'+CryptoJS.MD5(t)+'\n\nSHA-256:\n'+CryptoJS.SHA256(t);
+});
+function fmt(s){
+  if(s<1)return 'мгновенно';if(s<60)return Math.round(s)+' сек';if(s<3600)return Math.round(s/60)+' мин';
+  if(s<86400)return Math.round(s/3600)+' ч';if(s<3.15e7)return Math.round(s/86400)+' дн';
+  const y=s/3.15e7;return y<1e6?Math.round(y).toLocaleString('ru')+' лет':'около 10^'+Math.floor(Math.log10(y))+' лет';
+}
+$('pw').addEventListener('input',()=>{
+  const p=$('pw').value,m=$('pm'),i=$('pi');
+  if(!p){m.style.width='0';i.textContent='';return;}
+  let pool=0;if(/[a-z]/.test(p))pool+=26;if(/[A-Z]/.test(p))pool+=26;if(/\d/.test(p))pool+=10;if(/[а-яё]/i.test(p))pool+=66;if(/[^\w\sА-Яа-яЁё]|_/.test(p))pool+=33;
+  const eff=Math.min(p.length,new Set(p).size*2);
+  let H=eff*Math.log2(pool||1);
+  const common=['password','qwerty','123456','admin','letmein','пароль','йцукен','111111','abc123'];
+  const weak=common.some(w=>p.toLowerCase().includes(w));if(weak)H=Math.min(H,20);
+  const cls=H<40?['var(--bad)','Слабый']:H<70?['var(--warn)','Средний']:['var(--ok)','Надёжный'];
+  m.style.width=Math.min(100,H/1.2)+'%';m.style.background=cls[0];
+  i.textContent=`${cls[1]}: ~${Math.round(H)} бит. Перебор при 10 млрд попыток в секунду: ${fmt(Math.pow(2,H)/1e10)}.`+(weak?' Пароль содержит популярную комбинацию.':'')+(eff<p.length?' Повторы снижают стойкость.':'');
+});
 
-            /* Анимация созвездия точек */
-            const canvas = document.getElementById('bg-canvas');
-            if (canvas && canvas.getContext) {
-                const ctx = canvas.getContext('2d');
+$('icBtn').addEventListener('click',()=>{
+  const o=$('icOut'),r=icRows($('txt').value);
+  if(!r){o.textContent='Нужно хотя бы 60 букв. Вставьте длинный шифротекст в поле «Текст».';return;}
+  o.textContent=r.rows.map(x=>`m=${x[0]}: ${x[1].toFixed(4)}${x===r.pick?'   <- вероятная длина ключа':''}`).join('\n')+`\nЭталон для языка: ${r.exp}. Кратные длины тоже дают высокие значения, берите наименьшую.`;
+});
+$('rsaBtn').addEventListener('click',()=>{
+  const o=$('rsaOut');o.classList.add('err');
+  try{
+    const v=['rp','rq','re','rm'].map(i=>$(i).value.trim());
+    if(v.some(x=>!/^\d{1,7}$/.test(x)))throw new Error('Введите целые положительные числа (до 7 цифр).');
+    const [p,q,e,m]=v.map(BigInt);
+    if(!isPrime(Number(p))||!isPrime(Number(q))||p===q)throw new Error('p и q должны быть разными простыми числами.');
+    const n=p*q,f=(p-1n)*(q-1n);
+    if(e<2n||e>=f||gcd(e,f)!==1n)throw new Error(`e должно быть больше 1, меньше φ = ${f} и взаимно просто с φ.`);
+    if(m>=n)throw new Error(`Сообщение m должно быть меньше n = ${n}.`);
+    const d=modInv(e,f),c=modPow(m,e,n),b=modPow(c,d,n);
+    o.classList.remove('err');
+    o.textContent=`n = p·q = ${n}\nφ = (p−1)(q−1) = ${f}\nЗакрытая экспонента d = ${d}  (e·d mod φ = 1)\nОткрытый ключ: (${e}, ${n})\nЗакрытый ключ: (${d}, ${n})\n\nШифрование: c = ${m}^${e} mod ${n} = ${c}\nРасшифровка: ${c}^${d} mod ${n} = ${b}`;
+  }catch(x){o.textContent=x.message;}
+});
+$('avBtn').addEventListener('click',()=>{
+  const t=$('txt').value,o=$('hOut');
+  if(!t){o.textContent='Введите текст.';return;}
+  const t2=t.slice(0,-1)+String.fromCharCode(t.charCodeAt(t.length-1)^1),a=''+CryptoJS.SHA256(t),b=''+CryptoJS.SHA256(t2);
+  let d=0;for(let i=0;i<64;i++)d+=(parseInt(a[i],16)^parseInt(b[i],16)).toString(2).replace(/0/g,'').length;
+  o.textContent=`SHA-256 текста:\n${a}\n\nЗаменён один символ в конце («${t.slice(-1)}» на «${t2.slice(-1)}»):\n${b}\n\nОтличается ${d} из 256 бит (${Math.round(d/2.56)}%): малое изменение входа меняет около половины хэша.`;
+});
+const QZ=[['Сколько нетривиальных ключей у шифра Цезаря для английского алфавита?',['13','25','256'],1],['Что использует метод Касиски для взлома Виженера?',['Расстояния между повторами в шифротексте','Самую частую букву','Перебор паролей'],0],['Какая особенность Энигмы помогла её взломать?',['Роторы не вращались','Буква никогда не шифруется сама в себя','Ключ был 8 бит'],1],['Каким ключом отправитель шифрует сообщение в RSA?',['Своим закрытым','Открытым ключом получателя','Общим секретным'],1],['Что показывает лавинный эффект?',['Хэш растёт с длиной текста','Один изменённый бит меняет около половины битов результата','Шифр ускоряется'],1]];
+const qz=$('quiz');
+QZ.forEach((q,i)=>{const d=document.createElement('div');d.className='q';const p=document.createElement('p');p.textContent=(i+1)+'. '+q[0];d.append(p);q[1].forEach((o,j)=>{const l=document.createElement('label');l.className='opt';const r=document.createElement('input');r.type='radio';r.name='q'+i;r.value=j;l.append(r,' '+o);d.append(l);});qz.append(d);});
+$('qBtn').addEventListener('click',()=>{let sc=0;QZ.forEach((q,i)=>{const c=document.querySelector(`input[name=q${i}]:checked`),ok=c&&+c.value===q[2];if(ok)sc++;qz.children[i].style.borderLeftColor=ok?'var(--ok)':'var(--bad)';});$('qRes').textContent=`Результат: ${sc} из ${QZ.length}.`;});
 
-                let width, height;
-                let particles = [];
-                let mouse = { x: null, y: null, radius: 180 };
-
-                function resizeCanvas() {
-                    width = canvas.width = window.innerWidth;
-                    height = canvas.height = window.innerHeight;
-                    initParticles();
-                }
-
-                window.addEventListener('resize', resizeCanvas);
-                window.addEventListener('mousemove', (e) => {
-                    mouse.x = e.clientX;
-                    mouse.y = e.clientY;
-                });
-
-                window.addEventListener('mouseleave', () => {
-                    mouse.x = null;
-                    mouse.y = null;
-                });
-
-                class Particle {
-                    constructor() {
-                        this.x = Math.random() * width;
-                        this.y = Math.random() * height;
-                        this.vx = (Math.random() - 0.5) * 0.8;
-                        this.vy = (Math.random() - 0.5) * 0.8;
-                        this.radius = Math.random() * 2 + 1;
-                    }
-
-                    update() {
-                        this.x += this.vx;
-                        this.y += this.vy;
-
-                        if (this.x < 0 || this.x > width) this.vx *= -1;
-                        if (this.y < 0 || this.y > height) this.vy *= -1;
-                    }
-
-                    draw() {
-                        ctx.beginPath();
-                        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-                        ctx.fillStyle = '#bc8cff';
-                        ctx.fill();
-                    }
-                }
-
-                function initParticles() {
-                    particles = [];
-                    const count = Math.floor((width * height) / 11000);
-                    for (let i = 0; i < count; i++) {
-                        particles.push(new Particle());
-                    }
-                }
-
-                function animateConstellation() {
-                    ctx.clearRect(0, 0, width, height);
-
-                    for (let i = 0; i < particles.length; i++) {
-                        particles[i].update();
-                        particles[i].draw();
-
-                        for (let j = i + 1; j < particles.length; j++) {
-                            const dx = particles[i].x - particles[j].x;
-                            const dy = particles[i].y - particles[j].y;
-                            const dist = Math.sqrt(dx * dx + dy * dy);
-
-                            if (dist < 110) {
-                                ctx.beginPath();
-                                ctx.moveTo(particles[i].x, particles[i].y);
-                                ctx.lineTo(particles[j].x, particles[j].y);
-                                ctx.strokeStyle = `rgba(188, 140, 255, ${0.15 * (1 - dist / 110)})`;
-                                ctx.lineWidth = 0.6;
-                                ctx.stroke();
-                            }
-                        }
-
-                        if (mouse.x !== null && mouse.y !== null) {
-                            const dx = particles[i].x - mouse.x;
-                            const dy = particles[i].y - mouse.y;
-                            const dist = Math.sqrt(dx * dx + dy * dy);
-
-                            if (dist < mouse.radius) {
-                                ctx.beginPath();
-                                ctx.moveTo(particles[i].x, particles[i].y);
-                                ctx.lineTo(mouse.x, mouse.y);
-                                ctx.strokeStyle = `rgba(210, 168, 255, ${0.8 * (1 - dist / mouse.radius)})`;
-                                ctx.lineWidth = 1.2;
-                                ctx.stroke();
-                            }
-                        }
-                    }
-
-                    requestAnimationFrame(animateConstellation);
-                }
-
-                resizeCanvas();
-                animateConstellation();
-            }
-        });
-    </script>
-</body>
-</html>
+/* фон */
+(function(){
+  const c=$('bg'),x=c.getContext('2d');
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  let w,h,ps=[];
+  function size(){w=c.width=innerWidth;h=c.height=innerHeight;ps=Array.from({length:Math.min(90,Math.floor(w*h/16000))},()=>({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3}));}
+  function draw(){
+    if(!document.hidden){
+      x.clearRect(0,0,w,h);
+      ps.forEach((p,i)=>{p.x=(p.x+p.vx+w)%w;p.y=(p.y+p.vy+h)%h;x.fillStyle='rgba(56,189,248,.55)';x.fillRect(p.x,p.y,2,2);
+        for(let j=i+1;j<ps.length;j++){const q=ps[j],d=Math.hypot(p.x-q.x,p.y-q.y);if(d<120){x.strokeStyle=`rgba(56,189,248,${.18*(1-d/120)})`;x.beginPath();x.moveTo(p.x,p.y);x.lineTo(q.x,q.y);x.stroke();}}});
+    }
+    requestAnimationFrame(draw);
+  }
+  addEventListener('resize',size);size();draw();
+})();
+</script>
 </body>
 </html>
